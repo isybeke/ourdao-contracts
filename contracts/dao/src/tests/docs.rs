@@ -230,3 +230,21 @@ fn attach_document_on_loan_in_non_base_asset() {
         Some(cid.clone())
     );
 }
+
+// Issue #781: a caller with no membership at all gets the named NotMember error,
+// not a generic host error. A member who does not own the proposal gets
+// NotProposalOwner (covered above); this pins the non-member case.
+#[test]
+fn attach_document_by_non_member_returns_not_member() {
+    let s = setup(1);
+    let member = s.members.get(0).unwrap();
+    let pid = s.client.request_loan(&member, &500, &None);
+    let outsider = Address::generate(&s.env);
+    let cid = Bytes::from_array(&s.env, b"QmOutsiderCid1234567890");
+
+    let res = s
+        .client
+        .try_attach_document(&outsider, &ProposalKind::Loan, &pid, &cid);
+    assert_eq!(res, Err(Ok(Error::NotMember)));
+    assert_eq!(s.client.get_document(&ProposalKind::Loan, &pid), None);
+}
